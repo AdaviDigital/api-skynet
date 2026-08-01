@@ -1,0 +1,213 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  RESELLER
+  AFFILIATE
+  ADMIN
+  STAFF
+}
+
+enum KycTier {
+  TIER_0
+  TIER_1
+  TIER_2
+  TIER_3
+}
+
+enum TransactionType {
+  WALLET_FUNDING
+  WALLET_TRANSFER
+  AIRTIME
+  DATA
+  ELECTRICITY
+  CABLE_TV
+  EDUCATION
+  INTERNET
+  BETTING
+  GOVERNMENT
+  GIFT_CARD
+  BULK_SMS
+  RECHARGE_CARD_PRINT
+  COMMISSION_PAYOUT
+  REFUND
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  SUCCESSFUL
+  FAILED
+  REVERSED
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  FLUTTERWAVE
+  MONNIFY
+  REMITA
+}
+
+model User {
+  id                String    @id @default(uuid())
+  fullName          String
+  email             String    @unique
+  phone             String    @unique
+  passwordHash      String
+  role              Role      @default(USER)
+  kycTier           KycTier   @default(TIER_0)
+  bvnVerifiedAt     DateTime?
+  ninVerifiedAt     DateTime?
+  emailVerifiedAt   DateTime?
+  isSuspended       Boolean   @default(false)
+  transactionPinHash String?
+  twoFactorEnabled  Boolean   @default(false)
+  googleId          String?   @unique
+  referralCode      String    @unique
+  referredById      String?
+  referredBy        User?     @relation("Referrals", fields: [referredById], references: [id])
+  referrals         User[]    @relation("Referrals")
+
+  wallet            Wallet?
+  transactions      Transaction[]
+  resellerProfile   ResellerProfile?
+  affiliateProfile  AffiliateProfile?
+  auditLogs         AuditLog[]
+  supportTickets    SupportTicket[]
+  devices           Device[]
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([email])
+  @@index([phone])
+}
+
+model Device {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  deviceName String
+  userAgent  String?
+  ipAddress  String?
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+}
+
+model Wallet {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id])
+  balance       Decimal  @default(0) @db.Decimal(14, 2)
+  currency      String   @default("NGN")
+  virtualAccountNumber String?
+  virtualAccountBank   String?
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+}
+
+model Transaction {
+  id             String            @id @default(uuid())
+  reference      String            @unique
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  type           TransactionType
+  status         TransactionStatus @default(PENDING)
+  amount         Decimal           @db.Decimal(14, 2)
+  fee            Decimal           @default(0) @db.Decimal(14, 2)
+  cashback       Decimal           @default(0) @db.Decimal(14, 2)
+  balanceBefore  Decimal?          @db.Decimal(14, 2)
+  balanceAfter   Decimal?          @db.Decimal(14, 2)
+  provider       PaymentProvider?
+  providerRef    String?
+  metadata       Json?
+  description    String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([userId])
+  @@index([reference])
+  @@index([status])
+}
+
+model ResellerProfile {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id])
+  businessName      String
+  approved          Boolean  @default(false)
+  wholesaleDiscount Decimal  @default(0) @db.Decimal(5, 2)
+  apiKey            String?  @unique
+  createdAt         DateTime @default(now())
+}
+
+model AffiliateProfile {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id])
+  commissionRate   Decimal  @default(2.0) @db.Decimal(5, 2)
+  totalReferrals   Int      @default(0)
+  totalEarnings    Decimal  @default(0) @db.Decimal(14, 2)
+  pendingPayout    Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt        DateTime @default(now())
+}
+
+model ServicePricing {
+  id           String   @id @default(uuid())
+  serviceSlug  String
+  providerName String
+  retailPrice  Decimal  @db.Decimal(14, 2)
+  resellerPrice Decimal @db.Decimal(14, 2)
+  isActive     Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([serviceSlug, providerName])
+}
+
+model SupportTicket {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  name      String
+  email     String
+  subject   String   @default("General enquiry")
+  message   String
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String?
+  entityId   String?
+  ipAddress  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([action])
+  @@index([userId])
+}
+
+model WebhookEvent {
+  id           String          @id @default(uuid())
+  provider     PaymentProvider
+  eventType    String
+  reference    String?
+  rawPayload   Json
+  verified     Boolean         @default(false)
+  processedAt  DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@index([provider])
+  @@index([reference])
+}
