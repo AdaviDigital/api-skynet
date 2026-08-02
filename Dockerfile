@@ -28,3 +28,4 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/package.json ./package.json
 EXPOSE 10000
 CMD ["node", "dist/src/main.js"]
+
