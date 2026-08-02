@@ -11,7 +11,7 @@ services:
 
     healthCheckPath: /health
 
-    preDeployCommand: npx prisma migrate deploy
+    preDeployCommand: npx prisma migrate status
 
     envVars:
       - key: DATABASE_URL
