@@ -61,16 +61,22 @@ model User {
   email             String    @unique
   phone             String    @unique
   passwordHash      String
+
   role              Role      @default(USER)
   kycTier           KycTier   @default(TIER_0)
+
   bvnVerifiedAt     DateTime?
   ninVerifiedAt     DateTime?
   emailVerifiedAt   DateTime?
+
   isSuspended       Boolean   @default(false)
   transactionPinHash String?
   twoFactorEnabled  Boolean   @default(false)
+
   googleId          String?   @unique
+
   referralCode      String    @unique
+
   referredById      String?
   referredBy        User?     @relation("Referrals", fields: [referredById], references: [id])
   referrals         User[]    @relation("Referrals")
@@ -83,11 +89,28 @@ model User {
   supportTickets    SupportTicket[]
   devices           Device[]
 
+  emailVerificationTokens EmailVerificationToken[]
+
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
   @@index([email])
   @@index([phone])
+}
+
+model EmailVerificationToken {
+  id         String   @id @default(uuid())
+  token      String   @unique
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Device {

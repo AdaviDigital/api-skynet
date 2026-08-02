@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { Request } from "express";
 import { AuthService } from "./auth.service";
@@ -24,18 +32,32 @@ export class AuthController {
     return this.authService.login(dto, req.ip);
   }
 
+  /**
+   * Verify email address
+   * Example:
+   * GET /v1/auth/verify-email?token=xxxxxxxxxxxxxxxx
+   */
+  @Public()
+  @Get("verify-email")
+  verifyEmail(@Query("token") token: string) {
+    return this.authService.verifyEmail(token);
+  }
+
   @Post("pin")
-  setPin(@CurrentUser("id") userId: string, @Body() dto: SetTransactionPinDto, @Req() req: Request) {
+  setPin(
+    @CurrentUser("id") userId: string,
+    @Body() dto: SetTransactionPinDto,
+    @Req() req: Request,
+  ) {
     return this.authService.setTransactionPin(userId, dto, req.ip);
   }
 
-  // Google OAuth: requires GOOGLE_CLIENT_ID/SECRET configured in the
-  // environment. Not usable until those are set.
+  // Google OAuth: requires GOOGLE_CLIENT_ID/SECRET configured
   @Public()
   @Get("google")
   @UseGuards(AuthGuard("google"))
   googleAuth() {
-    // Passport redirects to Google's consent screen; no body needed.
+    // Passport redirects to Google's consent screen.
   }
 
   @Public()
